@@ -16,3 +16,8 @@ Static site with no build step, hosted on GitHub Pages. Open `index.html` locall
 ## Adding a project
 1. Add an entry to `js/projects.js` (`id`, `side`, `title`, `tag`, `description`, `image`, `page`).
 2. Copy `projects/_template.html` to `projects/<id>.html` and set `data-project="<id>"`.
+
+## Updating
+GitHub Pages lets browsers cache CSS/JS for ~10 minutes. After changing a CSS or JS file,
+bump the `?v=` number on its `<link>`/`<script>` tags (in `index.html` and `projects/*.html`)
+so visitors get the new version immediately.
