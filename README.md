@@ -3,7 +3,8 @@
 Static site with no build step, hosted on GitHub Pages. Open `index.html` locally, or serve it with `python3 -m http.server`.
 
 ## Structure
-- `index.html`: landing page (brain map)
+- `index.html`: landing page: brain map (full screen), then About and Contact sections below.
+  Edit the About/Contact text directly in this file.
 - `js/projects.js`: **project data**. Each entry is one node plus one page.
   - `side: "analytical"`: left of the brain; `"creative"`: right; `"integrative"`: below, linked to both hemispheres.
 - `js/main.js`: canvas drawing: static brain constellation and nodes, plus the one animation (sound waves turning into brain waves)

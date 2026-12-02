@@ -5,6 +5,8 @@
   const canvas = document.getElementById("mind");
   const ctx = canvas.getContext("2d");
   const card = document.getElementById("card");
+  const hero = canvas.parentElement;
+  const titleEl = document.getElementById("brain-title");
   const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   // Node colours per group: cool = analytical, warm = creative, violet = integrative.
@@ -92,9 +94,10 @@
     }
   });
   stars.forEach(s => {
-    s.c = colorAt(s.x, s.y, (R() - 0.5) * 0.12);
+    s.c = "#ffffff"; // all white for now (colorAt() kept for later)
+    s.a = 0.5 + R() * 0.5;
     s.r = 0.7 + R() * 1.3;
-    if (R() < 0.06) { s.r = 2.4; s.c = mix(s.c, "#ffffff", 0.7); }
+    if (R() < 0.06) { s.r = 2.4; s.a = 1; }
   });
 
   const links = [];
@@ -126,7 +129,7 @@
 
   function layout() {
     DPR = Math.min(window.devicePixelRatio || 1, 2);
-    W = innerWidth; H = innerHeight;
+    W = hero.clientWidth; H = hero.clientHeight;
     canvas.width = W * DPR; canvas.height = H * DPR;
     const portrait = W < H;
     scale = Math.min((W * (portrait ? 0.48 : 0.24)) / 590, (H * (portrait ? 0.34 : 0.46)) / 766);
@@ -136,7 +139,12 @@
     buildBrain();
     buildWaves();
     buildNetwork();
+    titleEl.style.left = cx + "px";
+    titleEl.style.top = by1 + 22 + "px";
+    autoOrder = nodes.slice().sort((a, b) => angleFromTop(a) - angleFromTop(b));
   }
+  // Clockwise angle from 12 o'clock, used to rotate through projects in a circle.
+  const angleFromTop = nd => (Math.atan2(nd.bx - cx, -(nd.by - cy)) + Math.PI * 2) % (Math.PI * 2);
 
   function buildBackground() {
     bgLayer = document.createElement("canvas");
@@ -166,12 +174,12 @@
     g.lineWidth = 0.7;
     links.forEach(([i, j]) => {
       const p = stars[i], q = stars[j];
-      g.strokeStyle = hexA(p.c, 0.4);
+      g.strokeStyle = hexA(p.c, 0.2);
       g.beginPath(); g.moveTo(p.sx, p.sy); g.lineTo(q.sx, q.sy); g.stroke();
     });
     const starK = clamp(scale * 1.6, 0.7, 1.2);
     stars.forEach(st => {
-      g.fillStyle = hexA(st.c, 0.95);
+      g.fillStyle = hexA(st.c, st.a);
       g.beginPath(); g.arc(st.sx, st.sy, st.r * starK, 0, 7); g.fill();
     });
   }
@@ -257,9 +265,9 @@
           // Spread evenly in a loose row below the brain, staggered in height.
           const spread = Math.min(W * 0.5, 560);
           const x = cx + ((i + 0.5) / list.length - 0.5) * spread + (r() - 0.5) * 20;
-          const top = by1 + 50, bottom = H - 40;
+          const top = by1 + 110, bottom = H - 50; // leave room for the title under the brain
           const y = top + (bottom - top) * (i % 2 ? 0.75 : 0.3) + (r() - 0.5) * 20;
-          nodes.push({ p, side, bx: x, by: y, x, y, c: cols[i % cols.length], ph: r() * 6.28 });
+          nodes.push({ p, side, bx: x, by: y, x, y, c: "#ffffff", ph: r() * 6.28 });
           return;
         }
         let best = null;
@@ -273,7 +281,7 @@
           if (nodes.every(n => Math.hypot(n.bx - x, n.by - y) > minGap)) break;
         }
         if (!best) best = { x: cx + Math.cos((A0 + A1) / 2) * rx, y: cy + Math.sin((A0 + A1) / 2) * ry };
-        nodes.push({ p, side, bx: best.x, by: best.y, x: best.x, y: best.y, c: cols[i % cols.length], ph: r() * 6.28 });
+        nodes.push({ p, side, bx: best.x, by: best.y, x: best.x, y: best.y, c: "#ffffff", ph: r() * 6.28 });
       });
     });
 
@@ -301,6 +309,7 @@
   const t0 = performance.now();
 
   function frame(now) {
+    if (scrollY > H) { requestAnimationFrame(frame); return; }
     const t = reduceMotion ? 2 : (now - t0) / 1000;
 
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
@@ -373,9 +382,27 @@
     return best;
   }
 
-  function openCard(nd) {
+  // Title under the brain: cross-fades to the current project.
+  let titleTimer = null;
+  function setTitle(nd) {
+    if (titleEl.dataset.id === nd.p.id) return;
+    titleEl.dataset.id = nd.p.id;
+    titleEl.classList.add("fading");
+    clearTimeout(titleTimer);
+    titleTimer = setTimeout(() => {
+      document.getElementById("bt-tag").textContent = nd.p.tag;
+      document.getElementById("bt-name").textContent = nd.p.title;
+      titleEl.href = nd.p.page;
+      titleEl.classList.remove("fading", "empty");
+    }, 250);
+  }
+
+  function openCard(nd, fromUser = true) {
     clearTimeout(hideTimer);
     hovered = nd;
+    mode = fromUser ? "user" : "auto";
+    if (fromUser) clearTimeout(autoTimer);
+    setTitle(nd);
     const p = nd.p;
     document.getElementById("card-title").textContent = p.title;
     document.getElementById("card-tag").textContent = p.tag;
@@ -419,6 +446,10 @@
     card.style.top = ccy - Rc + "px";
     card.classList.add("open");
     card.setAttribute("aria-hidden", "false");
+
+    // Hide the title while the circle sits on top of it.
+    const tr = { x: cx, y: by1 + 40 };
+    titleEl.classList.toggle("covered", Math.hypot(tr.x - ccx, tr.y - ccy) < Rc + 30);
   }
 
   function closeCard(delay = 220) {
@@ -428,25 +459,54 @@
       nodes.forEach(o => { o.tx = o.bx; o.ty = o.by; });
       card.classList.remove("open");
       card.setAttribute("aria-hidden", "true");
+      titleEl.classList.remove("covered");
+      if (mode === "user") scheduleAuto(RESUME);
+      mode = null;
     }, delay);
+  }
+
+  // ---------- Spontaneous hovering ----------
+  // While nobody is on a node, the map opens one project after another, going
+  // round the brain clockwise. A real hover (or tap) takes over; the rotation
+  // resumes a few seconds after the pointer leaves.
+  const ROTATE = 15000, RESUME = 5000;
+  let mode = null, autoTimer = null, autoOrder = [], autoIdx = -1;
+  function scheduleAuto(delay) {
+    clearTimeout(autoTimer);
+    autoTimer = setTimeout(autoStep, delay);
+  }
+  function autoStep() {
+    if (mode === "user") return;
+    if (scrollY > H * 0.5 || document.hidden || !autoOrder.length) { scheduleAuto(2000); return; }
+    autoIdx = (autoIdx + 1) % autoOrder.length;
+    openCard(autoOrder[autoIdx], false);
+    scheduleAuto(ROTATE);
   }
 
   canvas.addEventListener("pointermove", e => {
     if (e.pointerType !== "mouse") return;
-    const nd = nodeAt(e.clientX, e.clientY);
+    const nd = nodeAt(e.offsetX, e.offsetY);
     canvas.classList.toggle("pointer", !!nd);
-    if (nd && nd !== hovered && !card.classList.contains("open")) openCard(nd);
+    if (nd && (nd !== hovered || mode !== "user")) openCard(nd, true);
     else if (nd) clearTimeout(hideTimer);
-    else if (hovered) closeCard();
+    else if (hovered && mode === "user") closeCard();
   });
   canvas.addEventListener("pointerdown", e => {
-    const nd = nodeAt(e.clientX, e.clientY);
-    if (nd) { if (e.pointerType === "mouse" && nd === hovered) location.href = nd.p.page; else openCard(nd); }
-    else closeCard(0);
+    const nd = nodeAt(e.offsetX, e.offsetY);
+    if (nd) { if (e.pointerType === "mouse" && nd === hovered) location.href = nd.p.page; else openCard(nd, true); }
+    else if (mode === "user") closeCard(0);
   });
-  card.addEventListener("pointerenter", () => clearTimeout(hideTimer));
-  card.addEventListener("pointerleave", e => { if (e.pointerType === "mouse") closeCard(); });
+  card.addEventListener("pointerenter", e => {
+    clearTimeout(hideTimer);
+    // Reaching an auto-opened circle with the mouse holds it open like a real hover.
+    if (e.pointerType === "mouse" && mode === "auto") { mode = "user"; clearTimeout(autoTimer); }
+  });
+  card.addEventListener("pointerleave", e => { if (e.pointerType === "mouse" && mode === "user") closeCard(); });
   addEventListener("keydown", e => { if (e.key === "Escape") closeCard(0); });
+
+  // Header gets a backdrop once the page scrolls.
+  const header = document.getElementById("site-header");
+  addEventListener("scroll", () => header.classList.toggle("scrolled", scrollY > 40), { passive: true });
 
   // Accessible list mirrors the nodes (focus opens the card).
   const list = document.getElementById("project-list");
@@ -473,7 +533,16 @@
   function easeOut(x) { return 1 - Math.pow(1 - x, 3); }
 
   let rt;
-  addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => { layout(); closeCard(0); }, 120); });
+  addEventListener("resize", () => {
+    clearTimeout(rt);
+    rt = setTimeout(() => {
+      if (hero.clientWidth === W && Math.abs(hero.clientHeight - H) < 120) return;
+      const keep = hovered;
+      layout();
+      if (keep) openCard(nodes.find(n => n.p === keep.p) || nodes[0], mode === "user");
+    }, 150);
+  });
   layout();
   requestAnimationFrame(frame);
+  scheduleAuto(1200);
 })();
