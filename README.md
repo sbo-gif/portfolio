@@ -22,3 +22,8 @@ Static site with no build step, hosted on GitHub Pages. Open `index.html` locall
 GitHub Pages lets browsers cache CSS/JS for ~10 minutes. After changing a CSS or JS file,
 bump the `?v=` number on its `<link>`/`<script>` tags (in `index.html` and `projects/*.html`)
 so visitors get the new version immediately.
+
+## Sandbox
+`sandbox.html` (not linked anywhere, `noindex`) shows the very first colourful head-profile
+version, using the same project data. Its code lives in `sandbox/` and is independent of the
+main page, so it is safe to experiment there.

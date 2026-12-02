@@ -125,6 +125,8 @@
   // ---------- Layout (recomputed on resize) ----------
   let W, H, DPR, scale, cx, cy, bgLayer, brainLayer, waves = [], nodes = [], fibers = [];
   let bx0, bx1, by0, by1; // brain bounds on screen
+  const TITLE_BAND = 110; // strip at the bottom of the landing reserved for the project title
+  let titleY = 0;
   const toScreen = (u, v) => [cx + (u - CENTER[0]) * scale, cy + (v - CENTER[1]) * scale];
 
   function layout() {
@@ -133,14 +135,15 @@
     canvas.width = W * DPR; canvas.height = H * DPR;
     const portrait = W < H;
     scale = Math.min((W * (portrait ? 0.48 : 0.24)) / 590, (H * (portrait ? 0.34 : 0.46)) / 766);
-    cx = W / 2; cy = H * 0.46;
+    cx = W / 2; cy = H * 0.43;
+    titleY = H - TITLE_BAND + 18; // title sits below every node
     [bx0, by0] = toScreen(BOX.x0, BOX.y0); [bx1, by1] = toScreen(BOX.x1, BOX.y1);
     buildBackground();
     buildBrain();
     buildWaves();
     buildNetwork();
     titleEl.style.left = cx + "px";
-    titleEl.style.top = by1 + 22 + "px";
+    titleEl.style.top = titleY + "px";
     autoOrder = nodes.slice().sort((a, b) => angleFromTop(a) - angleFromTop(b));
   }
   // Clockwise angle from 12 o'clock, used to rotate through projects in a circle.
@@ -265,7 +268,7 @@
           // Spread evenly in a loose row below the brain, staggered in height.
           const spread = Math.min(W * 0.5, 560);
           const x = cx + ((i + 0.5) / list.length - 0.5) * spread + (r() - 0.5) * 20;
-          const top = by1 + 110, bottom = H - 50; // leave room for the title under the brain
+          const top = by1 + 45, bottom = H - TITLE_BAND - 25; // stay above the title band
           const y = top + (bottom - top) * (i % 2 ? 0.75 : 0.3) + (r() - 0.5) * 20;
           nodes.push({ p, side, bx: x, by: y, x, y, c: "#ffffff", ph: r() * 6.28 });
           return;
@@ -275,7 +278,7 @@
           const a = A0 + (A1 - A0) * ((i + 0.15 + r() * 0.7) / list.length);
           const k = 0.55 + r() * 0.45;
           const x = clamp(cx + Math.cos(a) * rx * k, 28, W - 28);
-          const y = clamp(cy + Math.sin(a) * ry * k * (side === "integrative" ? 1.25 : 1), 84, H - 36);
+          const y = clamp(cy + Math.sin(a) * ry * k * (side === "integrative" ? 1.25 : 1), 84, H - TITLE_BAND - 25);
           if (!clearOfBrain(x, y)) continue;
           best = { x, y };
           if (nodes.every(n => Math.hypot(n.bx - x, n.by - y) > minGap)) break;
@@ -448,7 +451,7 @@
     card.setAttribute("aria-hidden", "false");
 
     // Hide the title while the circle sits on top of it.
-    const tr = { x: cx, y: by1 + 40 };
+    const tr = { x: cx, y: titleY + 20 };
     titleEl.classList.toggle("covered", Math.hypot(tr.x - ccx, tr.y - ccy) < Rc + 30);
   }
 
