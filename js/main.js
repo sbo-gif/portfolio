@@ -13,7 +13,6 @@
     creative: ["#ff4fd8", "#ffd23b", "#ff8a3b", "#ff5f7e", "#c38bff"],
     integrative: ["#b48cff", "#e9f6ff", "#8f9bff", "#d6a8ff"],
   };
-  const WAVE_COLORS = ["#39e6ff", "#2bffb0", "#3b7bff", "#ff4fd8", "#ffd23b", "#b48cff", "#39e6ff"];
 
   // Seeded RNG so the layout is the same on every visit.
   function rng(seed) {
@@ -95,7 +94,6 @@
   stars.forEach(s => {
     s.c = colorAt(s.x, s.y, (R() - 0.5) * 0.12);
     s.r = 0.7 + R() * 1.3;
-    s.tw = R() * 6.28;
     if (R() < 0.06) { s.r = 2.4; s.c = mix(s.c, "#ffffff", 0.7); }
   });
 
@@ -122,18 +120,9 @@
   }
 
   // ---------- Layout (recomputed on resize) ----------
-  let W, H, DPR, scale, cx, cy, bgLayer, waves = [], nodes = [], fibers = [];
+  let W, H, DPR, scale, cx, cy, bgLayer, brainLayer, waves = [], nodes = [], fibers = [];
+  let bx0, bx1, by0, by1; // brain bounds on screen
   const toScreen = (u, v) => [cx + (u - CENTER[0]) * scale, cy + (v - CENTER[1]) * scale];
-
-  // ---------- Sound field ----------
-  // A wave packet sweeps left to right; the dotted sine lines and the brain's
-  // stars are displaced by it, so the sound visibly passes through the brain.
-  const SWEEP = 7; // seconds per pass
-  function envelope(x, t) {
-    const pos = ((t % SWEEP) / SWEEP) * (W * 1.6) - W * 0.3;
-    return 0.25 + 0.75 * Math.exp(-(((x - pos) / (W * 0.16)) ** 2));
-  }
-  const field = (x, t) => Math.sin(x * 0.035 - t * 3.2) * 10 * envelope(x, t);
 
   function layout() {
     DPR = Math.min(window.devicePixelRatio || 1, 2);
@@ -142,7 +131,9 @@
     const portrait = W < H;
     scale = Math.min((W * (portrait ? 0.48 : 0.24)) / 590, (H * (portrait ? 0.34 : 0.46)) / 766);
     cx = W / 2; cy = H * 0.46;
+    [bx0, by0] = toScreen(BOX.x0, BOX.y0); [bx1, by1] = toScreen(BOX.x1, BOX.y1);
     buildBackground();
+    buildBrain();
     buildWaves();
     buildNetwork();
   }
@@ -165,18 +156,71 @@
     g.fillStyle = halo; g.fillRect(0, 0, W, H);
   }
 
-  // Dotted sine lines crossing the screen through the brain.
+  // Static brain constellation, drawn once per resize.
+  function buildBrain() {
+    brainLayer = document.createElement("canvas");
+    brainLayer.width = W * DPR; brainLayer.height = H * DPR;
+    const g = brainLayer.getContext("2d");
+    g.scale(DPR, DPR);
+    stars.forEach(st => { [st.sx, st.sy] = toScreen(st.x, st.y); });
+    g.lineWidth = 0.7;
+    links.forEach(([i, j]) => {
+      const p = stars[i], q = stars[j];
+      g.strokeStyle = hexA(p.c, 0.4);
+      g.beginPath(); g.moveTo(p.sx, p.sy); g.lineTo(q.sx, q.sy); g.stroke();
+    });
+    const starK = clamp(scale * 1.6, 0.7, 1.2);
+    stars.forEach(st => {
+      g.fillStyle = hexA(st.c, 0.95);
+      g.beginPath(); g.arc(st.sx, st.sy, st.r * starK, 0, 7); g.fill();
+    });
+  }
+
+  // ---------- Sound -> brain waves ----------
+  // A tight ribbon of sine waves enters from the left (sound). Behind the brain it
+  // fans out into five bands of irregular rhythms (brain waves: gamma at the top,
+  // delta at the bottom) that leave on the right.
+  const BANDS = [
+    { c: "#8a93ff", k: 0.105, w: 3.2, a: 7 },   // gamma: fast, small
+    { c: "#5fd8ff", k: 0.07, w: 2.5, a: 9 },    // beta
+    { c: "#6fe08a", k: 0.042, w: 1.9, a: 12 },  // alpha
+    { c: "#ffc85a", k: 0.026, w: 1.4, a: 11 },  // theta
+    { c: "#ff6f86", k: 0.015, w: 1.0, a: 9 },   // delta: slow
+  ];
+  const PER_BAND = 5;
+
   function buildWaves() {
-    const r = rng(5);
-    const span = 380 * scale;
-    waves = WAVE_COLORS.map((c, i) => ({
-      y: cy + (i - 3) * (span / 3) * (0.8 + r() * 0.3),
-      k: 0.012 + r() * 0.02,   // spatial frequency
-      w: 1.6 + r() * 2,        // speed
-      a: 8 + r() * 14,         // amplitude
-      ph: r() * 6.28,
-      c,
-    }));
+    const hb = by1 - by0, wb = bx1 - bx0;
+    const ribbonA = hb * 0.13, ribbonW = Math.max(16, hb * 0.1), bandGap = hb * 0.15;
+    const xIn = bx0 + wb * 0.15, xOut = bx1 - wb * 0.15; // transformation zone
+    waves = [];
+    BANDS.forEach((band, b) => {
+      for (let m = 0; m < PER_BAND; m++) {
+        const j = b * PER_BAND + m, u = j / (BANDS.length * PER_BAND - 1) - 0.5;
+        const main = m === 2;
+        // Alpha along x: fade in at the left edge, dim behind the brain, fade out at the right edge.
+        const aL = 0.42, aR = main ? 0.8 : 0.14;
+        const grd = ctx.createLinearGradient(0, 0, W, 0);
+        const stop = (x, a) => grd.addColorStop(clamp(x / W, 0, 1), hexA(band.c, a));
+        stop(0, 0); stop(Math.min(70, bx0 * 0.4), aL); stop(bx0, aL * 0.8);
+        stop((bx0 + bx1) / 2, 0.12); stop(bx1, aR * 0.8); stop(W - Math.min(70, (W - bx1) * 0.4), aR); stop(W, 0);
+        waves.push({ band, m, u, grd, main, ribbonA, ribbonW, bandY: cy + (b - 2) * bandGap, xIn, xOut });
+      }
+    });
+  }
+
+  function waveY(wv, x, t) {
+    // Sound side: one smooth sine, the lines twisting around each other as a ribbon.
+    const ph = x * 0.022 - t * 1.4;
+    const twist = 0.3 + 0.7 * Math.cos(x * 0.008 - t * 0.5); // slow twist, independent of the sine
+    const yL = cy + Math.sin(ph + wv.u * 0.5) * wv.ribbonA + wv.u * wv.ribbonW * twist * 2;
+    // Brain side: band-specific, slightly irregular rhythm (sum of incommensurate sines).
+    const { k, w, a } = wv.band, o = wv.m * 0.18;
+    const e = (Math.sin(k * x - w * t + o) + 0.45 * Math.sin(2.3 * k * x - 1.4 * w * t + 1.3 + o)
+      + 0.25 * Math.sin(4.1 * k * x - 0.8 * w * t + 2 + o)) / 1.7;
+    const yR = wv.bandY + (wv.m - 2) * 2.2 + e * a * (wv.main ? 1 : 0.85);
+    const s = clamp((x - wv.xIn) / (wv.xOut - wv.xIn), 0, 1), blend = s * s * (3 - 2 * s);
+    return yL + (yR - yL) * blend;
   }
 
   function buildNetwork() {
@@ -190,7 +234,6 @@
       creative: [deg(-70), deg(58)],     // top-right round to lower-right
       integrative: [deg(70), deg(110)],  // below the brain (placed as a row, see below)
     };
-    const [bx0, by0] = toScreen(BOX.x0, BOX.y0), [bx1, by1] = toScreen(BOX.x1, BOX.y1);
     const clearOfBrain = (x, y) => x < bx0 - 40 || x > bx1 + 40 || y < by0 - 40 || y > by1 + 30;
     const minGap = Math.min(W, H) * 0.09;
 
@@ -233,7 +276,12 @@
         // Integrative fibres leave from the back of each hemisphere, fanned out so they don't bundle.
         // (from near the back of the midline, so each pair forms a converging "Y")
         const a = nd.side === "integrative" ? Math.PI / 2 + (hi ? -1 : 1) * 0.22 + (ang - Math.PI / 2) * 0.6 : ang;
-        fibers.push({ star: originFor(hi, a), node: nd, c: nd.c, ph: r() * 6.28, delay: r() * 0.5 });
+        const st = originFor(hi, a);
+        // Gentle static curve, bowed away from the brain's centre.
+        const mx = (st.sx + nd.bx) / 2, my = (st.sy + nd.by) / 2;
+        const dx = mx - cx, dy = my - cy, L = Math.hypot(dx, dy) || 1;
+        const len = Math.hypot(nd.bx - st.sx, nd.by - st.sy);
+        fibers.push({ ox: st.sx, oy: st.sy, qx: mx + (dx / L) * len * 0.12, qy: my + (dy / L) * len * 0.12, node: nd, c: nd.c });
       });
     });
   }
@@ -243,9 +291,7 @@
   const t0 = performance.now();
 
   function frame(now) {
-    const tReal = (now - t0) / 1000;
-    const t = reduceMotion ? 1.5 : tReal;
-    const grow = reduceMotion ? 1 : easeOut(clamp(tReal / 1.8, 0, 1));
+    const t = reduceMotion ? 2 : (now - t0) / 1000;
 
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
     ctx.globalCompositeOperation = "source-over";
@@ -253,67 +299,33 @@
     ctx.drawImage(bgLayer, 0, 0, W, H);
     ctx.globalCompositeOperation = "lighter";
 
-    // 1. Dotted sine waves crossing the screen
+    // 1. The only animation: sound waves turning into brain waves
     waves.forEach(wv => {
-      for (let x = 0; x <= W; x += 7) {
-        const env = envelope(x, t);
-        const y = wv.y + Math.sin(x * wv.k - t * wv.w + wv.ph) * wv.a * env;
-        ctx.fillStyle = hexA(wv.c, (0.08 + 0.5 * (env - 0.25)) * grow);
-        ctx.beginPath(); ctx.arc(x, y, 0.9 + env * 0.6, 0, 7); ctx.fill();
-      }
-    });
-
-    // 2. Brain constellation, displaced by the passing wave
-    stars.forEach(s => {
-      const [x, y] = toScreen(s.x, s.y);
-      s.sx = x; s.sy = y + field(x, t) * 0.6;
-    });
-    ctx.lineWidth = 0.7;
-    links.forEach(([i, j]) => {
-      const p = stars[i], q = stars[j];
-      ctx.strokeStyle = hexA(p.c, (0.22 + 0.25 * envelope(p.sx, t)) * grow);
-      ctx.beginPath(); ctx.moveTo(p.sx, p.sy); ctx.lineTo(q.sx, q.sy); ctx.stroke();
-    });
-    const starK = clamp(scale * 1.6, 0.7, 1.2);
-    stars.forEach(s => {
-      const tw = 0.75 + 0.25 * Math.sin(t * 1.5 + s.tw);
-      ctx.fillStyle = hexA(s.c, 0.95 * tw * grow);
-      ctx.beginPath(); ctx.arc(s.sx, s.sy, s.r * starK, 0, 7); ctx.fill();
-    });
-
-    // 3. Node drift
-    nodes.forEach(nd => {
-      const d = reduceMotion ? 0 : 3;
-      nd.x = nd.bx + Math.sin(tReal * 0.6 + nd.ph) * d;
-      nd.y = nd.by + Math.cos(tReal * 0.5 + nd.ph) * d;
-    });
-
-    // 4. Fibres: sine ripples travelling outward from the brain to each project
-    fibers.forEach(f => {
-      const g = clamp((grow - f.delay * 0.4) / 0.6, 0, 1);
-      if (g <= 0) return;
-      const ox = f.star.sx, oy = f.star.sy, ex = f.node.x, ey = f.node.y;
-      const len = Math.hypot(ex - ox, ey - oy), nx = -(ey - oy) / len, ny = (ex - ox) / len;
-      const hot = f.node === hovered;
-      const amp = hot ? 6 : 3.5, lam = 34;
-      const N = Math.max(12, Math.round(len / 4));
-      ctx.strokeStyle = hexA(f.c, hot ? 0.95 : 0.45);
-      ctx.lineWidth = hot ? 1.6 : 0.9;
+      ctx.strokeStyle = wv.grd;
+      ctx.lineWidth = wv.main ? 1.3 : 0.8;
       ctx.beginPath();
-      for (let i = 0; i <= N * g; i++) {
-        const s = i / N;
-        const off = Math.sin((s * len) / lam * 6.28 - t * 5 + f.ph) * amp * Math.sin(Math.PI * s);
-        const x = ox + (ex - ox) * s + nx * off, y = oy + (ey - oy) * s + ny * off;
-        i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+      for (let x = 0; x <= W; x += 3) {
+        const y = waveY(wv, x, t);
+        x ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
       }
       ctx.stroke();
     });
 
-    // 5. Project nodes
-    if (grow >= 0.95) nodes.forEach(nd => {
+    // 2. Static brain
+    ctx.drawImage(brainLayer, 0, 0, W, H);
+
+    // 3. Static fibres
+    fibers.forEach(f => {
+      const hot = f.node === hovered;
+      ctx.strokeStyle = hexA(f.c, hot ? 0.95 : 0.35);
+      ctx.lineWidth = hot ? 1.6 : 0.8;
+      ctx.beginPath(); ctx.moveTo(f.ox, f.oy); ctx.quadraticCurveTo(f.qx, f.qy, f.node.x, f.node.y); ctx.stroke();
+    });
+
+    // 4. Static project nodes
+    nodes.forEach(nd => {
       const hot = nd === hovered;
-      const pulse = 1 + 0.15 * Math.sin(tReal * 2 + nd.ph);
-      const rr = (hot ? 9 : 6) * pulse;
+      const rr = hot ? 9 : 6;
       const grd = ctx.createRadialGradient(nd.x, nd.y, 0, nd.x, nd.y, rr * 3.2);
       grd.addColorStop(0, hexA(nd.c, hot ? 0.7 : 0.45)); grd.addColorStop(1, hexA(nd.c, 0));
       ctx.fillStyle = grd; ctx.beginPath(); ctx.arc(nd.x, nd.y, rr * 3.2, 0, 7); ctx.fill();
