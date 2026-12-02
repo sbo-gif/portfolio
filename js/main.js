@@ -198,15 +198,25 @@
       for (let m = 0; m < PER_BAND; m++) {
         const j = b * PER_BAND + m, u = j / (BANDS.length * PER_BAND - 1) - 0.5;
         const main = m === 2;
-        // Alpha along x: fade in at the left edge, dim behind the brain, fade out at the right edge.
-        const aL = 0.42, aR = main ? 0.8 : 0.14;
-        const grd = ctx.createLinearGradient(0, 0, W, 0);
-        const stop = (x, a) => grd.addColorStop(clamp(x / W, 0, 1), hexA(band.c, a));
-        stop(0, 0); stop(Math.min(70, bx0 * 0.4), aL); stop(bx0, aL * 0.8);
-        stop((bx0 + bx1) / 2, 0.12); stop(bx1, aR * 0.8); stop(W - Math.min(70, (W - bx1) * 0.4), aR); stop(W, 0);
-        waves.push({ band, m, u, grd, main, ribbonA, ribbonW, bandY: cy + (b - 2) * bandGap, xIn, xOut });
+        waves.push({ band, m, u, main, ribbonA, ribbonW, bandY: cy + (b - 2) * bandGap, xIn, xOut });
       }
     });
+  }
+
+  // Faint white, and only now and then: one pass every 9-16 s, lasting PASS seconds.
+  const PASS = 6.5;
+  let passStart = 2.5;
+  function baseAlpha(wv, x) {
+    // fade at the screen edges, dim behind the brain
+    const aL = 0.11, aR = wv.main ? 0.2 : 0.05;
+    const edge = clamp(x / 80, 0, 1) * clamp((W - x) / 80, 0, 1);
+    const s = clamp((x - bx0) / (bx1 - bx0), 0, 1);
+    const behind = Math.sin(Math.PI * s);
+    return edge * ((x < (bx0 + bx1) / 2 ? aL : aR) * (1 - behind) + 0.03 * behind);
+  }
+  function passWindow(x, p) { // p: 0..1 progress of the pass
+    const pos = -0.4 * W + 1.8 * W * p;
+    return Math.exp(-(((x - pos) / (W * 0.3)) ** 2));
   }
 
   function waveY(wv, x, t) {
@@ -299,10 +309,20 @@
     ctx.drawImage(bgLayer, 0, 0, W, H);
     ctx.globalCompositeOperation = "lighter";
 
-    // 1. The only animation: sound waves turning into brain waves
-    waves.forEach(wv => {
-      ctx.strokeStyle = wv.grd;
-      ctx.lineWidth = wv.main ? 1.3 : 0.8;
+    // 1. The only animation: an occasional faint pass of sound waves turning into brain waves
+    let pass = -1;
+    if (!reduceMotion) {
+      if (t > passStart + PASS) passStart = t + 9 + Math.random() * 7;
+      if (t >= passStart) pass = (t - passStart) / PASS;
+    }
+    if (pass >= 0) waves.forEach(wv => {
+      const grd = ctx.createLinearGradient(0, 0, W, 0);
+      for (let i = 0; i <= 24; i++) {
+        const x = (i / 24) * W;
+        grd.addColorStop(i / 24, `rgba(255,255,255,${(baseAlpha(wv, x) * passWindow(x, pass)).toFixed(3)})`);
+      }
+      ctx.strokeStyle = grd;
+      ctx.lineWidth = wv.main ? 1.2 : 0.8;
       ctx.beginPath();
       for (let x = 0; x <= W; x += 3) {
         const y = waveY(wv, x, t);
@@ -322,8 +342,11 @@
       ctx.beginPath(); ctx.moveTo(f.ox, f.oy); ctx.quadraticCurveTo(f.qx, f.qy, f.node.x, f.node.y); ctx.stroke();
     });
 
-    // 4. Static project nodes
+    // 4. Project nodes (static, except when pushed aside by the open circle)
     nodes.forEach(nd => {
+      const tx = nd.tx ?? nd.bx, ty = nd.ty ?? nd.by;
+      nd.x += (tx - nd.x) * (reduceMotion ? 1 : 0.16);
+      nd.y += (ty - nd.y) * (reduceMotion ? 1 : 0.16);
       const hot = nd === hovered;
       const rr = hot ? 9 : 6;
       const grd = ctx.createRadialGradient(nd.x, nd.y, 0, nd.x, nd.y, rr * 3.2);
@@ -366,15 +389,34 @@
       img.style.setProperty("--c1", hexA(nd.c, 0.35)); img.style.setProperty("--c2", "#06061a");
       img.textContent = "Project image";
     }
-    card.style.borderColor = hexA(nd.c, 0.4);
+    card.style.borderColor = hexA(nd.c, 0.55);
+    card.style.boxShadow = `0 0 50px ${hexA(nd.c, 0.25)}`;
 
-    const cw = card.offsetWidth || 280, ch = card.offsetHeight || 320, gap = 22;
-    let x = nd.x < W / 2 ? nd.x + gap : nd.x - cw - gap;
-    let y = nd.y - ch / 2;
-    if (nd.side === "integrative") { x = nd.x - cw / 2; y = nd.y - ch - gap; }
-    if (W <= 600) { x = 16; y = nd.y < H / 2 ? nd.y + gap : nd.y - ch - gap; }
-    card.style.left = clamp(x, 12, W - cw - 12) + "px";
-    card.style.top = clamp(y, 64, H - ch - 12) + "px";
+    // The circle opens around the node, nudged away from the brain so it does not
+    // cover it, and kept on screen. The node itself sits at the circle's centre.
+    const Rc = Math.min(150, W * 0.42);
+    const ecx = (bx0 + bx1) / 2, ecy = (by0 + by1) / 2, ea = (bx1 - bx0) / 2, eb = (by1 - by0) / 2;
+    let dx = nd.bx - ecx, dy = nd.by - ecy; const dl = Math.hypot(dx, dy) || 1; dx /= dl; dy /= dl;
+    let ccx = nd.bx, ccy = nd.by;
+    for (let k = 0; k < Rc - 30; k += 4) {
+      const px = ccx - dx * Rc, py = ccy - dy * Rc; // circle point nearest the brain
+      if (((px - ecx) / ea) ** 2 + ((py - ecy) / eb) ** 2 > 1.1) break;
+      ccx += dx * 4; ccy += dy * 4;
+    }
+    ccx = clamp(ccx, Rc + 8, W - Rc - 8);
+    ccy = clamp(ccy, Rc + 60, H - Rc - 8);
+
+    nodes.forEach(o => {
+      if (o === nd) { o.tx = ccx; o.ty = ccy; return; }
+      const ox = o.bx - ccx, oy = o.by - ccy, d = Math.hypot(ox, oy) || 1, need = Rc + 26;
+      if (d < need) { o.tx = ccx + (ox / d) * need; o.ty = ccy + (oy / d) * need; }
+      else { o.tx = o.bx; o.ty = o.by; }
+    });
+
+    card.style.width = card.style.height = Rc * 2 + "px";
+    card.style.padding = `0 ${Math.round(Rc * 0.28)}px`;
+    card.style.left = ccx - Rc + "px";
+    card.style.top = ccy - Rc + "px";
     card.classList.add("open");
     card.setAttribute("aria-hidden", "false");
   }
@@ -383,6 +425,7 @@
     clearTimeout(hideTimer);
     hideTimer = setTimeout(() => {
       hovered = null;
+      nodes.forEach(o => { o.tx = o.bx; o.ty = o.by; });
       card.classList.remove("open");
       card.setAttribute("aria-hidden", "true");
     }, delay);
@@ -392,7 +435,7 @@
     if (e.pointerType !== "mouse") return;
     const nd = nodeAt(e.clientX, e.clientY);
     canvas.classList.toggle("pointer", !!nd);
-    if (nd && nd !== hovered) openCard(nd);
+    if (nd && nd !== hovered && !card.classList.contains("open")) openCard(nd);
     else if (nd) clearTimeout(hideTimer);
     else if (hovered) closeCard();
   });

@@ -42,56 +42,59 @@ html, body {
 nav a { margin-left: 24px; font-size: 13px; color: var(--muted) !important; letter-spacing: 0.08em; }
 nav a:hover { color: var(--fg) !important; }
 
-/* ---------- Project card ---------- */
+/* ---------- Project circle (opens on hover) ---------- */
 .card {
   position: fixed;
-  width: 280px;
-  background: var(--card-bg);
+  width: 300px; height: 300px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 35%, rgba(16, 24, 44, 0.96), rgba(4, 6, 14, 0.96));
   border: 1px solid var(--card-border);
-  border-radius: 12px;
-  overflow: hidden;
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  box-shadow: 0 0 40px rgba(57, 230, 255, 0.15);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 0 42px; /* set from the radius in main.js */
   opacity: 0;
-  transform: translateY(6px) scale(0.98);
-  transition: opacity .18s ease, transform .18s ease;
+  transform: scale(0.15);
+  transition: opacity .22s ease, transform .3s cubic-bezier(.2, .8, .2, 1);
   pointer-events: none;
   z-index: 10;
 }
-.card.open { opacity: 1; transform: none; pointer-events: auto; }
+.card.open { opacity: 1; transform: scale(1); pointer-events: auto; }
 
 .card-img {
-  height: 150px;
+  width: 30%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  flex: none;
   background-size: cover;
   background-position: center;
+  margin-bottom: 10px;
 }
-/* Blank placeholder image */
 .card-img.placeholder {
   background:
-    repeating-linear-gradient(45deg, rgba(255,255,255,.04) 0 10px, transparent 10px 20px),
+    repeating-linear-gradient(45deg, rgba(255,255,255,.05) 0 6px, transparent 6px 12px),
     linear-gradient(135deg, var(--c1, #0b2a4a), var(--c2, #12083a));
-  display: grid;
-  place-items: center;
-  color: rgba(255,255,255,.35);
-  font-size: 11px;
-  letter-spacing: .2em;
-  text-transform: uppercase;
+  font-size: 0; /* label hidden in the small circle */
 }
 
-.card-body { padding: 14px 16px 16px; }
+.card-body { display: flex; flex-direction: column; align-items: center; }
 .card-tag {
-  font-size: 10px;
-  letter-spacing: .2em;
+  font-size: 9px;
+  letter-spacing: .22em;
   text-transform: uppercase;
   color: var(--accent);
 }
-.card h2 { font-size: 17px; font-weight: 600; margin: 4px 0 6px; }
-.card p { font-size: 13px; line-height: 1.5; color: var(--muted); }
+.card h2 { font-size: 16px; font-weight: 600; margin: 3px 0 5px; }
+.card p {
+  font-size: 12px; line-height: 1.45; color: var(--muted);
+  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+}
 .card-link {
   display: inline-block;
-  margin-top: 12px;
-  font-size: 13px;
+  margin-top: 9px;
+  font-size: 12px;
   font-weight: 600;
   color: var(--accent);
   text-decoration: none;
@@ -106,6 +109,4 @@ nav a:hover { color: var(--fg) !important; }
 @media (max-width: 600px) {
   .site-header { padding: 16px; }
   nav a { margin-left: 16px; }
-  .card { width: calc(100vw - 32px); left: 16px !important; }
-  .card-img { height: 120px; }
 }
