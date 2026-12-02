@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Project · Portfolio</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../css/project.css">
+</head>
+<!-- data-project must match an id in js/projects.js -->
+<body data-project="project-05">
+  <header class="site-header">
+    <a class="brand" href="../index.html">Portfolio</a>
+    <a class="back" href="../index.html">← Back to the map</a>
+  </header>
+
+  <main>
+    <article>
+      <p class="eyebrow" data-field="tag">Category</p>
+      <h1 data-field="title">Project title</h1>
+      <p class="lede" data-field="summary">Short summary.</p>
+
+      <dl class="meta">
+        <div><dt>Role</dt><dd>—</dd></div>
+        <div><dt>Year</dt><dd>—</dd></div>
+        <div><dt>Methods / tools</dt><dd>—</dd></div>
+        <div><dt>Collaborators</dt><dd>—</dd></div>
+      </dl>
+
+      <div class="hero-img placeholder" data-field="image">Project image</div>
+
+      <section>
+        <h2>Context</h2>
+        <p>What was the question or problem, and why did it matter?</p>
+      </section>
+      <section>
+        <h2>Approach</h2>
+        <p>How the work was done: methods, process, key decisions.</p>
+      </section>
+      <section>
+        <h2>Outcome</h2>
+        <p>Results, what was learned, and where it went next.</p>
+      </section>
+      <section>
+        <h2>Gallery</h2>
+        <div class="gallery">
+          <div class="placeholder">Image</div>
+          <div class="placeholder">Image</div>
+          <div class="placeholder">Image</div>
+        </div>
+      </section>
+
+      <nav class="pager" aria-label="More projects"></nav>
+    </article>
+  </main>
+
+  <script src="../js/projects.js"></script>
+  <script src="../js/project-page.js"></script>
+</body>
+</html>

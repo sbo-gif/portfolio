@@ -1,8 +1,18 @@
 # Portfolio
 
-Static site (no build step). Open `index.html` locally, or serve with `python3 -m http.server`.
+Static site with no build step, hosted on GitHub Pages. Open `index.html` locally, or serve it with `python3 -m http.server`.
 
-- `js/projects.js` – project data (one entry = one node around the mind)
-- `js/main.js` – canvas rendering of the head network, fibres and hover cards
-- `css/style.css` – layout and card styling
-- `assets/` – images
+## Structure
+- `index.html`: landing page (brain map)
+- `js/projects.js`: **project data**. Each entry is one node plus one page.
+  - `side: "analytical"` puts it on the left hemisphere; `side: "creative"` on the right.
+- `js/main.js`: canvas drawing of the brain, fibres, nodes and hover cards
+- `projects/project-XX.html`: one page per project. Write the long-form text here.
+  Title, tag, summary, hero image and previous/next links come from `js/projects.js`.
+- `projects/_template.html`: copy this to add a project (replace `{{ID}}`)
+- `css/style.css`, `css/project.css`: styles
+- `assets/`: images (e.g. `assets/projects/<name>.jpg`)
+
+## Adding a project
+1. Add an entry to `js/projects.js` (`id`, `side`, `title`, `tag`, `description`, `image`, `page`).
+2. Copy `projects/_template.html` to `projects/<id>.html` and set `data-project="<id>"`.

@@ -111,6 +111,19 @@ nav a:hover { color: var(--fg) !important; }
 }
 .card-link:hover { text-decoration: underline; }
 
+.hemi-label {
+  position: fixed;
+  transform: translateX(-50%);
+  font-size: 11px;
+  letter-spacing: 0.35em;
+  text-transform: uppercase;
+  pointer-events: none;
+  z-index: 4;
+  text-shadow: 0 0 12px #000, 0 0 4px #000;
+}
+.hemi-label.analytical { color: #7fefff; }
+.hemi-label.creative { color: #ffa0e6; }
+
 .sr-only {
   position: absolute; width: 1px; height: 1px;
   overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
