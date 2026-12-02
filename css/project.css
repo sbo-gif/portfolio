@@ -8,6 +8,7 @@
 }
 body.analytical { --accent: #39e6ff; }
 body.creative { --accent: #ff6fdc; }
+body.integrative { --accent: #b48cff; }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
 

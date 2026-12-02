@@ -42,19 +42,6 @@ html, body {
 nav a { margin-left: 24px; font-size: 13px; color: var(--muted) !important; letter-spacing: 0.08em; }
 nav a:hover { color: var(--fg) !important; }
 
-.hint {
-  position: fixed;
-  bottom: 22px; left: 0; right: 0;
-  text-align: center;
-  font-size: 12px;
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
-  color: var(--muted);
-  opacity: 0.7;
-  pointer-events: none;
-  z-index: 5;
-}
-
 /* ---------- Project card ---------- */
 .card {
   position: fixed;
@@ -110,19 +97,6 @@ nav a:hover { color: var(--fg) !important; }
   text-decoration: none;
 }
 .card-link:hover { text-decoration: underline; }
-
-.hemi-label {
-  position: fixed;
-  transform: translateX(-50%);
-  font-size: 11px;
-  letter-spacing: 0.35em;
-  text-transform: uppercase;
-  pointer-events: none;
-  z-index: 4;
-  text-shadow: 0 0 12px #000, 0 0 4px #000;
-}
-.hemi-label.analytical { color: #7fefff; }
-.hemi-label.creative { color: #ffa0e6; }
 
 .sr-only {
   position: absolute; width: 1px; height: 1px;

@@ -20,10 +20,7 @@
   </header>
 
   <main>
-    <canvas id="mind" aria-label="Interactive map of projects around a brain: analytical projects on the left hemisphere, creative projects on the right"></canvas>
-    <span class="hemi-label analytical">Analytical</span>
-    <span class="hemi-label creative">Creative</span>
-    <p class="hint" id="hint">Hover a node to explore a project</p>
+    <canvas id="mind" aria-label="Interactive map of projects around a brain: analytical projects on the left hemisphere, creative projects on the right, integrative projects below"></canvas>
 
     <!-- Project preview card (filled by js/main.js) -->
     <article id="card" class="card" role="dialog" aria-hidden="true">
@@ -42,6 +39,5 @@
 
   <script src="js/projects.js"></script>
   <script src="js/main.js"></script>
-  <script>if (matchMedia("(pointer: coarse)").matches) document.getElementById("hint").textContent = "Tap a node to explore a project";</script>
 </body>
 </html>

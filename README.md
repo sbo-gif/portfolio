@@ -5,8 +5,8 @@ Static site with no build step, hosted on GitHub Pages. Open `index.html` locall
 ## Structure
 - `index.html`: landing page (brain map)
 - `js/projects.js`: **project data**. Each entry is one node plus one page.
-  - `side: "analytical"` puts it on the left hemisphere; `side: "creative"` on the right.
-- `js/main.js`: canvas drawing of the brain, fibres, nodes and hover cards
+  - `side: "analytical"`: left of the brain; `"creative"`: right; `"integrative"`: below, linked to both hemispheres.
+- `js/main.js`: canvas drawing: brain constellation, sound-wave animation, fibres, nodes, hover cards
 - `projects/project-XX.html`: one page per project. Write the long-form text here.
   Title, tag, summary, hero image and previous/next links come from `js/projects.js`.
 - `projects/_template.html`: copy this to add a project (replace `{{ID}}`)
