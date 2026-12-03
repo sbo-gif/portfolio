@@ -3,40 +3,91 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Sandbox</title>
-  <!-- Hidden experimental page: not linked from the site, kept out of search engines -->
+  <title>Sandbox · Portfolio</title>
   <meta name="robots" content="noindex, nofollow">
+  <meta name="description" content="Portfolio — projects radiating from a networked mind.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="sandbox/v1-head.css?v=1">
+  <link rel="stylesheet" href="sandbox/v2-style.css?v=1">
 </head>
 <body>
-  <header class="site-header">
-    <a class="brand" href="index.html">Portfolio</a>
+  <header class="site-header" id="site-header">
+    <a class="brand" href="#top">Portfolio</a>
     <nav>
-      <a href="index.html">Back to the site</a>
+      <a href="#about">About</a>
+      <a href="#contact">Contact</a>
     </nav>
   </header>
 
   <main>
-    <canvas id="mind" aria-label="Sandbox: interactive map of projects arranged around a human head"></canvas>
-    <p class="hint" id="hint">Sandbox · Hover a node to explore a project</p>
+    <!-- 1. Landing: the brain map -->
+    <section class="hero" id="top">
+      <canvas id="mind" aria-label="Interactive map of projects around a brain: analytical projects on the left hemisphere, creative projects on the right, integrative projects below"></canvas>
 
-    <article id="card" class="card" role="dialog" aria-hidden="true">
-      <div class="card-img" id="card-img"></div>
-      <div class="card-body">
-        <span class="card-tag" id="card-tag"></span>
-        <h2 id="card-title"></h2>
-        <p id="card-desc"></p>
-        <a id="card-link" class="card-link" href="#">Read more <span aria-hidden="true">→</span></a>
+      <!-- Title of the current project, shown under the brain -->
+      <a class="brain-title" id="brain-title" href="#">
+        <span class="bt-tag" id="bt-tag"></span>
+        <span class="bt-name" id="bt-name"></span>
+      </a>
+
+      <!-- Project preview circle (filled by js/main.js) -->
+      <article id="card" class="card" role="dialog" aria-hidden="true">
+        <div class="card-img" id="card-img"></div>
+        <div class="card-body">
+          <span class="card-tag" id="card-tag"></span>
+          <h2 id="card-title"></h2>
+          <p id="card-desc"></p>
+          <a id="card-link" class="card-link" href="#">Read more <span aria-hidden="true">→</span></a>
+        </div>
+      </article>
+
+      <a class="scroll-cue" href="#about" aria-label="Scroll to About">
+        <span></span>
+      </a>
+
+      <!-- Keyboard / screen-reader accessible list of the same projects -->
+      <ul id="project-list" class="sr-only"></ul>
+    </section>
+
+    <!-- 2. About -->
+    <section class="section about" id="about">
+      <p class="eyebrow">About</p>
+      <div class="about-grid">
+        <div class="portrait placeholder" aria-hidden="true">Portrait</div>
+        <div>
+          <h2>Your name</h2>
+          <p class="lede">One or two sentences introducing who you are and what drives your work.</p>
+          <p>A longer paragraph about your background, research questions and approach. Sound is a unifying
+            thread across the projects: placeholder text to be replaced.</p>
+          <ul class="themes">
+            <li>Sound</li>
+            <li>Analytical</li>
+            <li>Creative</li>
+          </ul>
+        </div>
       </div>
-    </article>
+    </section>
 
-    <ul id="project-list" class="sr-only"></ul>
+    <!-- 3. Contact -->
+    <section class="section contact" id="contact">
+      <p class="eyebrow">Contact</p>
+      <h2>Get in touch</h2>
+      <p class="lede">A short line inviting collaborations, questions or conversations.</p>
+      <a class="button" href="mailto:you@example.com">you@example.com</a>
+      <ul class="links">
+        <li><a href="#">LinkedIn</a></li>
+        <li><a href="#">Google Scholar</a></li>
+        <li><a href="#">GitHub</a></li>
+        <li><a href="#">CV (PDF)</a></li>
+      </ul>
+    </section>
   </main>
 
-  <script src="js/projects.js?v=8"></script>
-  <script src="sandbox/v1-head.js?v=1"></script>
+  <footer class="site-footer">© <span id="year"></span> · Portfolio</footer>
+
+  <script src="js/projects.js?v=9"></script>
+  <script src="sandbox/v2-main.js?v=1"></script>
+  <script>document.getElementById("year").textContent = new Date().getFullYear();</script>
 </body>
 </html>

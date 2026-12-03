@@ -277,9 +277,9 @@
     document.getElementById("card-tag").textContent = p.tag;
     document.getElementById("card-desc").textContent = p.description;
     const link = document.getElementById("card-link");
-    link.href = p.page;
+    link.href = "../" + p.page;
     const img = document.getElementById("card-img");
-    if (p.image) { img.className = "card-img"; img.style.backgroundImage = `url("${p.image}")`; img.textContent = ""; }
+    if (p.image) { img.className = "card-img"; img.style.backgroundImage = `url("../${p.image}")`; img.textContent = ""; }
     else {
       img.className = "card-img placeholder"; img.style.backgroundImage = "";
       img.style.setProperty("--c1", hexA(nd.c, 0.35)); img.style.setProperty("--c2", "#06061a");
@@ -316,7 +316,7 @@
   });
   canvas.addEventListener("pointerdown", e => {
     const nd = nodeAt(e.clientX, e.clientY);
-    if (nd) { if (e.pointerType === "mouse" && nd === hovered) location.href = nd.p.page; else openCard(nd); }
+    if (nd) { if (e.pointerType === "mouse" && nd === hovered) location.href = "../" + nd.p.page; else openCard(nd); }
     else closeCard(0);
   });
   card.addEventListener("pointerenter", () => clearTimeout(hideTimer));
@@ -328,7 +328,7 @@
   PROJECTS.forEach((p, i) => {
     const li = document.createElement("li");
     const a = document.createElement("a");
-    a.href = p.page; a.textContent = `${p.title}: ${p.description}`;
+    a.href = "../" + p.page; a.textContent = `${p.title}: ${p.description}`;
     a.addEventListener("focus", () => openCard(nodes[i]));
     a.addEventListener("blur", () => closeCard());
     li.appendChild(a); list.appendChild(li);

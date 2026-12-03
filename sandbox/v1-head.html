@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sandbox</title>
+  <!-- Hidden experimental page: not linked from the site, kept out of search engines -->
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="v1-head.css?v=1">
+</head>
+<body>
+  <header class="site-header">
+    <a class="brand" href="../index.html">Portfolio</a>
+    <nav>
+      <a href="../index.html">Back to the site</a>
+    </nav>
+  </header>
+
+  <main>
+    <canvas id="mind" aria-label="Sandbox: interactive map of projects arranged around a human head"></canvas>
+    <p class="hint" id="hint">Sandbox · Hover a node to explore a project</p>
+
+    <article id="card" class="card" role="dialog" aria-hidden="true">
+      <div class="card-img" id="card-img"></div>
+      <div class="card-body">
+        <span class="card-tag" id="card-tag"></span>
+        <h2 id="card-title"></h2>
+        <p id="card-desc"></p>
+        <a id="card-link" class="card-link" href="#">Read more <span aria-hidden="true">→</span></a>
+      </div>
+    </article>
+
+    <ul id="project-list" class="sr-only"></ul>
+  </main>
+
+  <script src="../js/projects.js?v=8"></script>
+  <script src="v1-head.js?v=1"></script>
+</body>
+</html>

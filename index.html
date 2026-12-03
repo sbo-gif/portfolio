@@ -3,90 +3,51 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Portfolio</title>
-  <meta name="description" content="Portfolio — projects radiating from a networked mind.">
+  <title>Sarah Barreto Ornellas · Portfolio</title>
+  <meta name="description" content="Sarah Barreto Ornellas, mechanical and biomedical engineer: projects arranged around a networked brain.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css?v=9">
+  <link rel="stylesheet" href="css/style.css?v=12">
 </head>
 <body>
-  <header class="site-header" id="site-header">
-    <a class="brand" href="#top">Portfolio</a>
-    <nav>
-      <a href="#about">About</a>
-      <a href="#contact">Contact</a>
-    </nav>
-  </header>
+  <main class="stage" id="stage">
+    <canvas id="mind" aria-label="Interactive map of projects around a brain: analytical projects on the left, creative projects on the right, integrative projects below"></canvas>
 
-  <main>
-    <!-- 1. Landing: the brain map -->
-    <section class="hero" id="top">
-      <canvas id="mind" aria-label="Interactive map of projects around a brain: analytical projects on the left hemisphere, creative projects on the right, integrative projects below"></canvas>
+    <!-- Focus: the project in the spotlight (no frame: the network bends away around it) -->
+    <div class="focus" id="focus" aria-live="polite">
+      <div class="focus-img" id="focus-img"></div>
+      <span class="focus-tag" id="focus-tag"></span>
+      <h2 class="focus-title" id="focus-title"></h2>
+      <p class="focus-desc" id="focus-desc"></p>
+      <button class="focus-more" id="focus-more" type="button">Read more <span aria-hidden="true">→</span></button>
+    </div>
 
-      <!-- Title of the current project, shown under the brain -->
-      <a class="brain-title" id="brain-title" href="#">
-        <span class="bt-tag" id="bt-tag"></span>
-        <span class="bt-name" id="bt-name"></span>
-      </a>
+    <!-- Title of the current project, below all nodes -->
+    <button class="brain-title" id="brain-title" type="button">
+      <span class="bt-tag" id="bt-tag"></span>
+      <span class="bt-name" id="bt-name"></span>
+    </button>
 
-      <!-- Project preview circle (filled by js/main.js) -->
-      <article id="card" class="card" role="dialog" aria-hidden="true">
-        <div class="card-img" id="card-img"></div>
-        <div class="card-body">
-          <span class="card-tag" id="card-tag"></span>
-          <h2 id="card-title"></h2>
-          <p id="card-desc"></p>
-          <a id="card-link" class="card-link" href="#">Read more <span aria-hidden="true">→</span></a>
-        </div>
-      </article>
+    <!-- In-page project view (replaces the brain after "Read more") -->
+    <section class="detail" id="detail" aria-hidden="true" aria-labelledby="d-title"></section>
 
-      <a class="scroll-cue" href="#about" aria-label="Scroll to About">
-        <span></span>
-      </a>
-
-      <!-- Keyboard / screen-reader accessible list of the same projects -->
-      <ul id="project-list" class="sr-only"></ul>
-    </section>
-
-    <!-- 2. About -->
-    <section class="section about" id="about">
-      <p class="eyebrow">About</p>
-      <div class="about-grid">
-        <div class="portrait placeholder" aria-hidden="true">Portrait</div>
-        <div>
-          <h2>Your name</h2>
-          <p class="lede">One or two sentences introducing who you are and what drives your work.</p>
-          <p>A longer paragraph about your background, research questions and approach. Sound is a unifying
-            thread across the projects: placeholder text to be replaced.</p>
-          <ul class="themes">
-            <li>Sound</li>
-            <li>Analytical</li>
-            <li>Creative</li>
-          </ul>
-        </div>
-      </div>
-    </section>
-
-    <!-- 3. Contact -->
-    <section class="section contact" id="contact">
-      <p class="eyebrow">Contact</p>
-      <h2>Get in touch</h2>
-      <p class="lede">A short line inviting collaborations, questions or conversations.</p>
-      <a class="button" href="mailto:you@example.com">you@example.com</a>
-      <ul class="links">
-        <li><a href="#">LinkedIn</a></li>
-        <li><a href="#">Google Scholar</a></li>
-        <li><a href="#">GitHub</a></li>
-        <li><a href="#">CV (PDF)</a></li>
-      </ul>
-    </section>
+    <!-- Keyboard / screen-reader list of the projects -->
+    <ul id="project-list" class="sr-only"></ul>
   </main>
 
-  <footer class="site-footer">© <span id="year"></span> · Portfolio</footer>
+  <!-- Identity widget: fixed on the left on desktop, below the brain on mobile -->
+  <aside class="identity" id="identity">
+    <h1 class="id-name">Sarah<br>Barreto Ornellas</h1>
+    <p class="id-role">Mechanical &amp; Biomedical Engineer</p>
+    <p class="id-line">Engineering at the intersection of technology and healthcare.</p>
+    <ul class="id-links">
+      <li><a href="https://www.linkedin.com/in/sarah-ornellas/" target="_blank" rel="noopener">LinkedIn <span aria-hidden="true">↗</span></a></li>
+      <li><a class="id-cv" href="https://7a121009-6ba8-4a4b-92e2-0944ac381794.filesusr.com/ugd/c1de39_3d0572657db04234b6f37415c646f224.pdf" target="_blank" rel="noopener">Curriculum vitae <span aria-hidden="true">↗</span></a></li>
+    </ul>
+  </aside>
 
-  <script src="js/projects.js?v=9"></script>
-  <script src="js/main.js?v=9"></script>
-  <script>document.getElementById("year").textContent = new Date().getFullYear();</script>
+  <script src="js/projects.js?v=12"></script>
+  <script src="js/main.js?v=12"></script>
 </body>
 </html>
