@@ -1,8 +1,8 @@
 (() => {
   "use strict";
 
-  // Main page: single-screen brain map. Hovering a project bends the whole network
-  // away from it to make room for a large image; "Read more" swaps the brain for a
+  // Main page: single-screen brain map. Hovering a project opens a large image beside
+  // the brain and pushes nearby nodes aside; "Read more" swaps the brain for a
   // condensed project view on the same page. (Scrolling version: sandbox/v2-main.js.)
 
   const PROJECTS = window.PROJECTS || [];
@@ -74,6 +74,7 @@
     s.r = 0.7 + R0() * 1.3;
     s.a = 0.5 + R0() * 0.5;
     if (R0() < 0.06) { s.r = 2.4; s.a = 1; }
+    s.fq = 9 + R0() * 14; s.ph = R0() * 6.28; // flicker rhythm
   });
   const links = [];
   stars.forEach((p, i) => {
@@ -121,6 +122,7 @@
     buildBackground();
     brainLayer = renderBrain(null);
     buildNetwork();
+    buildWaves();
     autoOrder = nodes.slice().sort((a, b) => clockwise(a) - clockwise(b));
   }
   const clockwise = nd => (Math.atan2(nd.bx - cx, -(nd.by - cy)) + Math.PI * 2) % (Math.PI * 2);
@@ -143,15 +145,15 @@
     g.fillStyle = halo; g.fillRect(0, 0, W, H);
   }
 
-  // Draws the brain, optionally through the focus warp. Returns a cached canvas when unwarped.
-  function renderBrain(warpFn, target) {
+  // Draws the static brain into a cached canvas.
+  function renderBrain(_unused, target) {
     let g = target, out = null;
     if (!g) {
       out = document.createElement("canvas");
       out.width = W * DPR; out.height = H * DPR;
       g = out.getContext("2d"); g.scale(DPR, DPR);
     }
-    const pos = stars.map(s => (warpFn ? warpFn(s.bx, s.by, 0) : [s.bx, s.by]));
+    const pos = stars.map(s => [s.bx, s.by]);
     g.lineWidth = 0.7;
     g.strokeStyle = "rgba(255,255,255,0.2)";
     g.beginPath();
@@ -217,28 +219,100 @@
     });
   }
 
-  // ---------- Focus warp ----------
-  // Everything near the focus centre is pushed outward with a smooth falloff
-  // (d' = d + R·(1 − d/lim)²), so the network bends around an empty disc of radius R
-  // and is untouched beyond lim. Needs lim ≥ 2R to stay monotonic.
-  const focus = { x: 0, y: 0, tx: 0, ty: 0, R: 180, F: 200, k: 0, target: 0 };
-  function warp(x, y, margin) {
-    if (focus.k < 0.001) return [x, y];
-    const R = focus.R + margin, lim = Math.max(R + focus.F, 2 * R);
-    let dx = x - focus.x, dy = y - focus.y, d = Math.hypot(dx, dy);
-    if (d >= lim) return [x, y];
-    if (d < 0.01) { dx = 0; dy = 1; d = 0.01; }
-    const d2 = d + R * (1 - d / lim) ** 2;
-    const nd = d + (d2 - d) * focus.k;
-    return [focus.x + (dx / d) * nd, focus.y + (dy / d) * nd];
+  // ---------- Sound -> brain waves (occasional, faint, white) ----------
+  // A tight ribbon of sine waves enters from the left (sound). Behind the brain it
+  // fans out into five bands of irregular rhythms (brain waves: gamma at the top,
+  // delta at the bottom) that leave on the right. While the wave front crosses the
+  // brain, the stars it touches flicker.
+  const BANDS = [
+    { k: 0.105, w: 3.2, a: 7 },   // gamma: fast, small
+    { k: 0.07, w: 2.5, a: 9 },    // beta
+    { k: 0.042, w: 1.9, a: 12 },  // alpha
+    { k: 0.026, w: 1.4, a: 11 },  // theta
+    { k: 0.015, w: 1.0, a: 9 },   // delta: slow
+  ];
+  const PER_BAND = 5, PASS = 6.5;
+  let waves = [], passStart = 2.5;
+
+  function buildWaves() {
+    const hb = by1 - by0, wb = bx1 - bx0;
+    const ribbonA = hb * 0.13, ribbonW = Math.max(16, hb * 0.1), bandGap = hb * 0.15;
+    const xIn = bx0 + wb * 0.15, xOut = bx1 - wb * 0.15; // transformation zone
+    waves = [];
+    BANDS.forEach((band, b) => {
+      for (let m = 0; m < PER_BAND; m++) {
+        const j = b * PER_BAND + m, u = j / (BANDS.length * PER_BAND - 1) - 0.5;
+        waves.push({ band, m, u, main: m === 2, ribbonA, ribbonW, bandY: cy + (b - 2) * bandGap, xIn, xOut });
+      }
+    });
   }
+  function baseAlpha(wv, x) {
+    const aL = 0.11, aR = wv.main ? 0.2 : 0.05;
+    const edge = clamp((x - leftPad) / 80, 0, 1) * clamp((W - x) / 80, 0, 1);
+    const s = clamp((x - bx0) / (bx1 - bx0), 0, 1), behind = Math.sin(Math.PI * s);
+    return edge * ((x < (bx0 + bx1) / 2 ? aL : aR) * (1 - behind) + 0.03 * behind);
+  }
+  const frontX = p => leftPad - 0.4 * W + 1.8 * W * p; // centre of the travelling pass
+  const passWindow = (x, p) => Math.exp(-(((x - frontX(p)) / (W * 0.3)) ** 2));
+  function waveY(wv, x, t) {
+    const ph = x * 0.022 - t * 1.4;
+    const twist = 0.3 + 0.7 * Math.cos(x * 0.008 - t * 0.5);
+    const yL = cy + Math.sin(ph + wv.u * 0.5) * wv.ribbonA + wv.u * wv.ribbonW * twist * 2;
+    const { k, w, a } = wv.band, o = wv.m * 0.18;
+    const e = (Math.sin(k * x - w * t + o) + 0.45 * Math.sin(2.3 * k * x - 1.4 * w * t + 1.3 + o)
+      + 0.25 * Math.sin(4.1 * k * x - 0.8 * w * t + 2 + o)) / 1.7;
+    const yR = wv.bandY + (wv.m - 2) * 2.2 + e * a * (wv.main ? 1 : 0.85);
+    const sn = clamp((x - wv.xIn) / (wv.xOut - wv.xIn), 0, 1), blend = sn * sn * (3 - 2 * sn);
+    return yL + (yR - yL) * blend;
+  }
+  function drawWaves(t, pass) {
+    waves.forEach(wv => {
+      const grd = ctx.createLinearGradient(0, 0, W, 0);
+      for (let i = 0; i <= 24; i++) {
+        const x = (i / 24) * W;
+        grd.addColorStop(i / 24, `rgba(255,255,255,${(baseAlpha(wv, x) * passWindow(x, pass)).toFixed(3)})`);
+      }
+      ctx.strokeStyle = grd;
+      ctx.lineWidth = wv.main ? 1.2 : 0.8;
+      ctx.beginPath();
+      for (let x = leftPad; x <= W; x += 3) {
+        const y = waveY(wv, x, t);
+        x === leftPad ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    });
+  }
+  // Stars near the wave front light up in short, irregular bursts.
+  function drawFlicker(t, pass) {
+    const fx = frontX(pass), band = Math.max(30, (bx1 - bx0) * 0.22);
+    if (fx < bx0 - band * 2 || fx > bx1 + band * 2) return;
+    const k = clamp(scale * 1.6, 0.7, 1.2);
+    stars.forEach(s => {
+      const g = Math.exp(-(((s.bx - fx) / band) ** 2));
+      if (g < 0.05) return;
+      const f = Math.max(0, Math.sin(t * s.fq + s.ph)) ** 6; // brief spikes
+      const a = g * f;
+      if (a < 0.03) return;
+      const r = s.r * k * 4;
+      const grd = ctx.createRadialGradient(s.bx, s.by, 0, s.bx, s.by, r);
+      grd.addColorStop(0, `rgba(255,255,255,${(0.9 * a).toFixed(3)})`); grd.addColorStop(1, "rgba(255,255,255,0)");
+      ctx.fillStyle = grd; ctx.beginPath(); ctx.arc(s.bx, s.by, r, 0, 7); ctx.fill();
+    });
+  }
+
+  // ---------- Focus ----------
+  // The spotlight never distorts the brain: it opens beside it, and only the project
+  // nodes that would sit underneath are pushed just outside its edge.
+  const focus = { x: 0, y: 0, tx: 0, ty: 0, R: 180, k: 0, target: 0 };
 
   // ---------- Drawing ----------
   let hovered = null, detailOpen = false;
+  const t0 = performance.now();
 
-  function frame() {
+  function frame(now) {
     requestAnimationFrame(frame);
     if (detailOpen && !desk) return;
+    const t = reduceMotion ? 2 : (now - t0) / 1000;
 
     const ease = reduceMotion ? 1 : 0.14;
     focus.k += (focus.target - focus.k) * ease;
@@ -251,42 +325,56 @@
     ctx.globalCompositeOperation = "source-over";
     ctx.fillStyle = "#000"; ctx.fillRect(0, 0, W, H);
     ctx.drawImage(bgLayer, 0, 0, W, H);
+    ctx.globalCompositeOperation = "lighter";
 
-    // Brain (bent around the focus when one is open)
-    if (focus.k > 0.001) renderBrain(warp, ctx);
-    else ctx.drawImage(brainLayer, 0, 0, W, H);
+    // 1. Occasional pass of sound waves turning into brain waves
+    let pass = -1;
+    if (!reduceMotion) {
+      if (t > passStart + PASS) passStart = t + 9 + Math.random() * 7;
+      if (t >= passStart) pass = (t - passStart) / PASS;
+    }
+    if (pass >= 0) drawWaves(t, pass);
 
-    // Node positions: the focused node glides to the centre, the rest are pushed aside.
+    // 2. Static brain, flickering where the wave goes through it
+    ctx.drawImage(brainLayer, 0, 0, W, H);
+    if (pass >= 0) drawFlicker(t, pass);
+
+    // 3. Node positions: the focused node glides to the spotlight centre; nodes that
+    //    would sit under the spotlight are pushed just outside it.
+    const need = focus.R + 26;
     nodes.forEach(nd => {
-      let [tx, ty] = nd === hovered ? [focus.x, focus.y] : warp(nd.bx, nd.by, 26);
-      if (nd !== hovered) { tx = clamp(tx, leftPad + 14, W - 14); ty = clamp(ty, 14, H - 14); }
-      nd.x += (tx - nd.x) * (reduceMotion ? 1 : 0.2);
-      nd.y += (ty - nd.y) * (reduceMotion ? 1 : 0.2);
+      let tx = nd.bx, ty = nd.by;
+      if (nd === hovered) { tx = focus.x; ty = focus.y; }
+      else if (focus.k > 0.001) {
+        const ox = nd.bx - focus.x, oy = nd.by - focus.y, d = Math.hypot(ox, oy) || 1;
+        if (d < need) {
+          tx = nd.bx + (ox / d) * (need - d) * focus.k; ty = nd.by + (oy / d) * (need - d) * focus.k;
+          tx = clamp(tx, leftPad + 14, W - 14); ty = clamp(ty, 14, H - 14);
+        }
+      }
+      nd.x += (tx - nd.x) * (reduceMotion ? 1 : 0.16);
+      nd.y += (ty - nd.y) * (reduceMotion ? 1 : 0.16);
     });
 
-    // Fibres, sampled and bent through the same warp
-    const stopR = focus.R * 0.98; // hovered fibre stops at the edge of the spotlight
+    // 4. Fibres (the focused one stops at the edge of the spotlight)
+    const stopR = focus.R * 0.98;
     fibers.forEach(f => {
-      const [ox, oy] = warp(f.st.bx, f.st.by, 0);
       const hot = f.node === hovered;
-      const [qx, qy] = hot ? [f.qx, f.qy] : warp(f.qx, f.qy, 0);
-      const ex = f.node.x, ey = f.node.y;
+      const ox = f.st.bx, oy = f.st.by, ex = f.node.x, ey = f.node.y;
       ctx.strokeStyle = hot ? "rgba(255,255,255,0.85)" : "rgba(255,255,255,0.3)";
       ctx.lineWidth = hot ? 1.4 : 0.8;
       ctx.beginPath(); ctx.moveTo(ox, oy);
-      const N = 28;
-      for (let i = 1; i <= N; i++) {
-        const t = i / N, u = 1 - t;
-        let x = u * u * ox + 2 * u * t * qx + t * t * ex, y = u * u * oy + 2 * u * t * qy + t * t * ey;
-        if (hot) {
-          if (Math.hypot(x - focus.x, y - focus.y) < stopR) break;
-        } else if (i < N) [x, y] = warp(x, y, 0);
+      if (!hot) ctx.quadraticCurveTo(f.qx, f.qy, ex, ey);
+      else for (let i = 1; i <= 28; i++) {
+        const tt = i / 28, u = 1 - tt;
+        const x = u * u * ox + 2 * u * tt * f.qx + tt * tt * ex, y = u * u * oy + 2 * u * tt * f.qy + tt * tt * ey;
+        if (Math.hypot(x - focus.x, y - focus.y) < stopR) break;
         ctx.lineTo(x, y);
       }
       ctx.stroke();
     });
 
-    // Project nodes (the focused one is hidden under its image)
+    // 5. Project nodes (the focused one is hidden under its image)
     nodes.forEach(nd => {
       if (nd === hovered && focus.k > 0.5) return;
       const rr = 6;
@@ -335,7 +423,7 @@
 
     // Size and place the spotlight: around the node, nudged outward, kept on screen.
     const R = focusSize();
-    focus.R = R; focus.F = R * 1.15;
+    focus.R = R;
     const d = R * 2;
     focusEl.style.width = focusEl.style.height = d + "px";
     focusEl.style.padding = `0 ${Math.round(R * 0.22)}px`;
@@ -344,11 +432,14 @@
     let dx = nd.bx - cx, dy = nd.by - cy; const L = Math.hypot(dx, dy) || 1; dx /= L; dy /= L;
     const ea = (bx1 - bx0) / 2, eb = (by1 - by0) / 2;
     let fx = nd.bx, fy = nd.by;
-    for (let s = 0; s < 300; s += 4) {
-      const px = fx - dx * R * 0.8, py = fy - dy * R * 0.8; // disc edge nearest the brain
-      if (((px - cx) / ea) ** 2 + ((py - cy) / eb) ** 2 > 1) break;
-      fx += dx * 4; fy += dy * 4;
-    }
+    const touchesBrain = (x, y) => {
+      for (let i = 0; i < 24; i++) {
+        const a = (i / 24) * Math.PI * 2, px = x + Math.cos(a) * R * 0.92, py = y + Math.sin(a) * R * 0.92;
+        if (((px - cx) / ea) ** 4 + ((py - cy) / eb) ** 4 < 1.15) return true; // squarish brain outline
+      }
+      return false;
+    };
+    for (let step = 0; step < 150 && touchesBrain(fx, fy); step++) { fx += dx * 4; fy += dy * 4; }
     fx = clamp(fx, leftPad + R + 8, W - R - 8);
     fy = clamp(fy, R + 12, H - R - 12);
     if (!desk) { fx = cx; fy = R + 16; } // mobile: fixed slot above the brain

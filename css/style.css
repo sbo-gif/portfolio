@@ -59,6 +59,11 @@ a { color: inherit; }
   will-change: transform;
 }
 .focus.open { opacity: 1; pointer-events: auto; }
+/* Soft dark backdrop, no outline: lines and waves fade out behind the text */
+.focus::before {
+  content: ""; position: absolute; inset: -8%; border-radius: 50%; z-index: -1;
+  background: radial-gradient(closest-side, rgba(0,0,0,.96) 74%, rgba(0,0,0,.75) 88%, rgba(0,0,0,0) 100%);
+}
 .focus-img {
   flex: none;
   border-radius: 50%;
