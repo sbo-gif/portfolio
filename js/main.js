@@ -112,8 +112,8 @@
     stage.style.setProperty("--left-pad", (desk ? leftPad : 0) + "px");
     const areaW = W - leftPad;
     scale = desk ? Math.min((areaW * 0.26) / 590, (H * 0.44) / 766) : Math.min((W * 0.42) / 590, (H * 0.27) / 766);
-    // Mobile: the focus has its own slot at the top, so the brain sits lower.
-    cx = leftPad + areaW / 2; cy = H * (desk ? 0.44 : 0.57);
+    // Mobile: the focus opens in a slot above or below the brain, which sits mid-screen.
+    cx = leftPad + areaW / 2; cy = H * (desk ? 0.44 : 0.5);
     [bx0, by0] = toScreen(BOX.x0, BOX.y0); [bx1, by1] = toScreen(BOX.x1, BOX.y1);
     titleY = H - TITLE_BAND + 16;
     titleEl.style.left = cx + "px";
@@ -343,17 +343,32 @@
     //    would sit under the spotlight are pushed just outside it.
     const need = focus.R + 26;
     nodes.forEach(nd => {
-      let tx = nd.bx, ty = nd.by;
-      if (nd === hovered) { tx = focus.x; ty = focus.y; }
-      else if (focus.k > 0.001) {
-        const ox = nd.bx - focus.x, oy = nd.by - focus.y, d = Math.hypot(ox, oy) || 1;
-        if (d < need) {
-          tx = nd.bx + (ox / d) * (need - d) * focus.k; ty = nd.by + (oy / d) * (need - d) * focus.k;
-          tx = clamp(tx, leftPad + 14, W - 14); ty = clamp(ty, 14, H - 14);
-        }
+      nd.tx = nd.bx; nd.ty = nd.by; nd.pushed = false;
+      if (nd === hovered) { nd.tx = focus.x; nd.ty = focus.y; return; }
+      if (focus.k < 0.001) return;
+      const ox = nd.bx - focus.x, oy = nd.by - focus.y, d = Math.hypot(ox, oy) || 1;
+      if (d < need) {
+        nd.tx = nd.bx + (ox / d) * (need - d) * focus.k; nd.ty = nd.by + (oy / d) * (need - d) * focus.k;
+        nd.pushed = true;
       }
-      nd.x += (tx - nd.x) * (reduceMotion ? 1 : 0.16);
-      nd.y += (ty - nd.y) * (reduceMotion ? 1 : 0.16);
+    });
+    // Pushed nodes must not pile up on each other: separate them along the spotlight's edge.
+    for (let it = 0; it < 4; it++) nodes.forEach(a => {
+      if (!a.pushed) return;
+      nodes.forEach(b => {
+        if (b === a || b === hovered) return;
+        const dx = a.tx - b.tx, dy = a.ty - b.ty, d = Math.hypot(dx, dy), min = 40;
+        if (d >= min) return;
+        // slide around the spotlight (tangent), away from the other node
+        let tx = -(a.ty - focus.y), ty = a.tx - focus.x; const tl = Math.hypot(tx, ty) || 1; tx /= tl; ty /= tl;
+        const sgn = (dx * tx + dy * ty) >= 0 ? 1 : -1;
+        a.tx += tx * sgn * (min - d) * focus.k; a.ty += ty * sgn * (min - d) * focus.k;
+      });
+    });
+    nodes.forEach(nd => {
+      if (nd !== hovered) { nd.tx = clamp(nd.tx, leftPad + 14, W - 14); nd.ty = clamp(nd.ty, 14, H - 14); }
+      nd.x += (nd.tx - nd.x) * (reduceMotion ? 1 : 0.16);
+      nd.y += (nd.ty - nd.y) * (reduceMotion ? 1 : 0.16);
     });
 
     // 4. Fibres (the focused one stops at the edge of the spotlight)
@@ -442,7 +457,9 @@
     for (let step = 0; step < 150 && touchesBrain(fx, fy); step++) { fx += dx * 4; fy += dy * 4; }
     fx = clamp(fx, leftPad + R + 8, W - R - 8);
     fy = clamp(fy, R + 12, H - R - 12);
-    if (!desk) { fx = cx; fy = R + 16; } // mobile: fixed slot above the brain
+    // Mobile: a slot above the brain for upper projects, below it for lower ones,
+    // so the highlighted line never crosses the brain.
+    if (!desk) { fx = cx; fy = nd.by < cy ? R + 16 : H - R - 16; }
     focus.tx = fx; focus.ty = fy;
     if (first) { focus.x = fx; focus.y = fy; }
     focus.target = 1;
